@@ -9,7 +9,61 @@ import java.util.Locale
 
 object NumberFormatter {
 
+    const val AMOUNT_OPERATORS = "+-−*×/÷"
     private val noDecimalFormat = DecimalFormat("#,##0", DecimalFormatSymbols.getInstance(Locale.US))
+
+    fun formatConversionInput(input: String, locale: Locale = Locale.getDefault()): String =
+        if (input.any { it in AMOUNT_OPERATORS }) input else formatInput(input, locale)
+
+    fun parseConversionAmount(input: String, locale: Locale = Locale.getDefault()): Double? {
+        val amount = if (input.any { it in AMOUNT_OPERATORS }) {
+            evaluateExpression(input, locale)
+        } else {
+            parseInput(input, locale)
+        }
+        return amount?.takeIf { it.isFinite() && it >= 0.0 }
+    }
+
+    private fun evaluateExpression(input: String, locale: Locale): Double? {
+        var index = 0
+
+        fun readOperand(): Double? {
+            while (index < input.length && input[index].isWhitespace()) index++
+            val sign = when (input.getOrNull(index)) {
+                '-', '−' -> {
+                    index++
+                    -1
+                }
+                '+' -> {
+                    index++
+                    1
+                }
+                else -> 1
+            }
+            val start = index
+            while (index < input.length && input[index] !in AMOUNT_OPERATORS) index++
+            return parseInput(input.substring(start, index), locale)?.times(sign)
+        }
+
+        var total = 0.0
+        var term = readOperand() ?: return null
+        while (index < input.length) {
+            val operator = input[index++]
+            val operand = readOperand() ?: return null
+            when (operator) {
+                '*', '×' -> term *= operand
+                '/', '÷' -> {
+                    if (operand == 0.0) return null
+                    term /= operand
+                }
+                '+', '-', '−' -> {
+                    total += term
+                    term = if (operator == '+') operand else -operand
+                }
+            }
+        }
+        return total + term
+    }
 
     fun formatAmount(amount: Double, decimalPlaces: Int = 2): String {
         val locale = Locale.getDefault()

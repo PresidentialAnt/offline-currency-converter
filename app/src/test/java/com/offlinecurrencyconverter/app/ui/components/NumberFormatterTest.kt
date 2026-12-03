@@ -5,8 +5,25 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class NumberFormatterTest {
+
+    @Test
+    fun `conversion expressions use standard precedence and localized amounts`() {
+        assertEquals(1010.0, NumberFormatter.parseConversionAmount("1,000 + 24 ÷ 3 * 2 − 6", Locale.US))
+        assertEquals(1002.0, NumberFormatter.parseConversionAmount("1.000,5 + 0,5 × 3", Locale.GERMANY))
+        assertEquals(1.0, NumberFormatter.parseConversionAmount("8/4/2", Locale.US))
+        assertEquals("1.000,5 + 0,5", NumberFormatter.formatConversionInput("1.000,5 + 0,5", Locale.GERMANY))
+        assertEquals("1,000.5", NumberFormatter.formatConversionInput("1000.5", Locale.US))
+    }
+
+    @Test
+    fun `conversion expressions reject incomplete arithmetic and invalid results`() {
+        listOf("10+", "10/0", "1-2", "2**5").forEach { input ->
+            assertNull(input, NumberFormatter.parseConversionAmount(input, Locale.US))
+        }
+    }
 
     @Test
     fun `formatAmount with 2 decimal places`() {

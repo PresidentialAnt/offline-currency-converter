@@ -8,7 +8,7 @@
 
 A minimal currency converter for Android that works offline. No account, no tracking, no analytics.
 
-This fork is maintained by PresidentialAnt. The [original app](https://github.com/DavidNeurieder/offline-currency-converter) was created by David Neurieder.
+This fork is maintained by PresidentialAnt, modifying the UI of the original to suit my personal preference. The [original app](https://github.com/DavidNeurieder/offline-currency-converter) was created by David Neurieder.
 
 ## How It Works
 

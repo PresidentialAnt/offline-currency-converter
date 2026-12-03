@@ -342,6 +342,16 @@ class ConvertViewModelTest {
 
         val eurResult = conversions.find { it.currency.code == "EUR" }!!
         assertEquals(92.0, eurResult.convertedAmount ?: 0.0, 0.01)
+
+        vm.onAmountChange("90 + 60 ÷ 2")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals("90 + 60 ÷ 2", vm.amount.value)
+        coVerify { convertCurrencyUseCase(120.0, any(), any()) }
+        val expressionResult = vm.uiState.value.multiCurrencyConversions.find { it.currency.code == "EUR" }
+        assertEquals(110.4, expressionResult?.convertedAmount ?: 0.0, 0.01)
+
+        vm.onAmountChange("90 +")
+        assertTrue(vm.uiState.value.multiCurrencyConversions.all { it.convertedAmount == null })
     }
 
     @Test

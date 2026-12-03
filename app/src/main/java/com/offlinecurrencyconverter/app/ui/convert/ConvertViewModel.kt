@@ -113,7 +113,7 @@ class ConvertViewModel @Inject constructor(
             _amount.debounce(300).collect { amount ->
                 val source = _uiState.value.sourceCurrency ?: return@collect
                 val target = _uiState.value.targetCurrency ?: return@collect
-                val parsedAmount = NumberFormatter.parseInput(amount)
+                val parsedAmount = NumberFormatter.parseConversionAmount(amount)
                 if (parsedAmount != null) {
                     performConversion(parsedAmount, source, target)
                 }
@@ -138,7 +138,7 @@ class ConvertViewModel @Inject constructor(
                 ?: list.first()
 
             _uiState.value = _uiState.value.copy(sourceCurrency = source, targetCurrency = target)
-            NumberFormatter.parseInput(_amount.value)?.let { performConversion(it, source, target) }
+            NumberFormatter.parseConversionAmount(_amount.value)?.let { performConversion(it, source, target) }
             // Keep collecting so favorite changes made in the picker update the converter.
             currencies.collect {
                 reloadMultiCurrencyRates()
@@ -197,7 +197,7 @@ class ConvertViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = preferencesManager.amount.first()
             if (saved.isNotEmpty()) {
-                _amount.value = NumberFormatter.formatInput(saved, Locale.getDefault())
+                _amount.value = NumberFormatter.formatConversionInput(saved)
                 updateMultiCurrencyAmounts()
             }
         }
@@ -291,14 +291,17 @@ class ConvertViewModel @Inject constructor(
         val symbols = DecimalFormatSymbols.getInstance(locale)
         val decimalSep = symbols.decimalSeparator
         val groupingSep = symbols.groupingSeparator
-        val filtered = newAmount.filter { it.isDigit() || it == decimalSep || it == groupingSep || it == ' ' }
-        val formatted = NumberFormatter.formatInput(filtered, locale)
+        val filtered = newAmount.filter {
+            it.isDigit() || it.isWhitespace() || it == decimalSep || it == groupingSep ||
+                it in NumberFormatter.AMOUNT_OPERATORS
+        }
+        val formatted = NumberFormatter.formatConversionInput(filtered, locale)
         if (_amount.value == formatted) return
 
         conversionJob?.cancel()
         _amount.value = formatted
         updateMultiCurrencyAmounts()
-        if (NumberFormatter.parseInput(formatted, locale) == null) {
+        if (NumberFormatter.parseConversionAmount(formatted, locale) == null) {
             _uiState.value = _uiState.value.copy(conversionResult = null, error = null)
         }
         viewModelScope.launch { preferencesManager.saveAmount(formatted) }
@@ -324,7 +327,7 @@ class ConvertViewModel @Inject constructor(
             else -> previousBases + previousSource.code
         }
         val rebasedRows = selectedRow?.rate?.let { selectedRate ->
-            val amount = NumberFormatter.parseInput(newAmount)
+            val amount = NumberFormatter.parseConversionAmount(newAmount)
             val previousRates = listOf(MultiCurrencyResult(previousSource, 1.0, null)) +
                 current.multiCurrencyConversions
             previousRates.filter { it.currency.code != currency.code }.map { row ->
@@ -345,7 +348,7 @@ class ConvertViewModel @Inject constructor(
             multiCurrencyConversions = rebasedRows
         )
         reloadMultiCurrencyRates()
-        NumberFormatter.parseInput(newAmount)?.let { performConversion(it, currency, newTarget) }
+        NumberFormatter.parseConversionAmount(newAmount)?.let { performConversion(it, currency, newTarget) }
         loadHistoricalRates()
         viewModelScope.launch {
             preferencesManager.saveConverterRows(currency.code, newTarget.code, newAmount, newOrder, newPreviousBases)
@@ -361,7 +364,7 @@ class ConvertViewModel @Inject constructor(
             preferencesManager.saveSourceCurrency(currency.code)
             preferencesManager.addRecentCurrency(currency.code)
         }
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
+        val amount = NumberFormatter.parseConversionAmount(_amount.value, Locale.getDefault())
         if (amount != null) {
             performConversion(amount, currency, _uiState.value.targetCurrency ?: return)
         }
@@ -375,7 +378,7 @@ class ConvertViewModel @Inject constructor(
             preferencesManager.saveTargetCurrency(currency.code)
             preferencesManager.addRecentCurrency(currency.code)
         }
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
+        val amount = NumberFormatter.parseConversionAmount(_amount.value, Locale.getDefault())
         if (amount != null) {
             performConversion(amount, _uiState.value.sourceCurrency ?: return, currency)
         }
@@ -410,7 +413,7 @@ class ConvertViewModel @Inject constructor(
             newTarget?.let { preferencesManager.saveTargetCurrency(it.code) }
         }
 
-        val amount = NumberFormatter.parseInput(_amount.value, Locale.getDefault())
+        val amount = NumberFormatter.parseConversionAmount(_amount.value, Locale.getDefault())
         if (amount != null && newSource != null && newTarget != null) {
             performConversion(amount, newSource, newTarget)
         }
@@ -507,7 +510,7 @@ class ConvertViewModel @Inject constructor(
             val rates = exchangeRateRepository.getAllRatesForCurrency(source.code)
                 .filter { it.rate.isValidExchangeRate() }
                 .associate { it.targetCurrency to it.rate }
-            val amount = NumberFormatter.parseInput(_amount.value)
+            val amount = NumberFormatter.parseConversionAmount(_amount.value)
             val conversions = comparisons.map { currency ->
                 val rate = rates[currency.code]
                 MultiCurrencyResult(currency, rate, convertedAmount(amount, rate))
@@ -519,7 +522,7 @@ class ConvertViewModel @Inject constructor(
 
     private fun updateMultiCurrencyAmounts() {
         val current = _uiState.value
-        val amount = NumberFormatter.parseInput(_amount.value)
+        val amount = NumberFormatter.parseConversionAmount(_amount.value)
         _uiState.value = current.copy(multiCurrencyConversions = current.multiCurrencyConversions.map { row ->
             row.copy(convertedAmount = convertedAmount(amount, row.rate))
         })

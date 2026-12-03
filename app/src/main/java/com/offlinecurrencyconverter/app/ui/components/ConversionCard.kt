@@ -110,7 +110,7 @@ fun ConversionCard(
                 onValueChange = onAmountChange,
                 label = { Text(stringResource(R.string.amount)) },
                 keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Decimal,
+                    keyboardType = KeyboardType.Text, autoCorrectEnabled = false,
                     imeAction = ImeAction.Done
                 ),
                 trailingIcon = {
