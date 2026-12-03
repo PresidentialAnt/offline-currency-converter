@@ -53,8 +53,12 @@ data class ConvertUiState(
     val selectedDateRange: Int = 30,
     val multiCurrencyConversions: List<MultiCurrencyResult> = emptyList(),
     val multiCurrencyView: Boolean = true,
-    val historicalRatesChart: Boolean = true
-)
+    val historicalRatesChart: Boolean = true,
+    val trendPair: Pair<Currency, Currency>? = null
+) {
+    val trendSourceCurrency: Currency? get() = trendPair?.first ?: sourceCurrency
+    val trendTargetCurrency: Currency? get() = trendPair?.second ?: targetCurrency
+}
 
 @OptIn(FlowPreview::class)
 @HiltViewModel
@@ -84,6 +88,7 @@ class ConvertViewModel @Inject constructor(
     val recentCurrencies: StateFlow<List<Currency>> = _recentCurrencies.asStateFlow()
 
     private var historicalRatesJob: Job? = null
+    private var observedHistoricalPair: Pair<String, String>? = null
     private var conversionJob: Job? = null
     private var multiCurrencyRatesJob: Job? = null
     private var currencyOrder = emptyList<String>()
@@ -227,7 +232,11 @@ class ConvertViewModel @Inject constructor(
                     loadHistoricalRates()
                 } else {
                     historicalRatesJob?.cancel()
-                    _uiState.value = _uiState.value.copy(historicalRates = emptyList())
+                    observedHistoricalPair = null
+                    _uiState.value = _uiState.value.copy(
+                        historicalRates = emptyList(),
+                        filteredHistoricalRates = emptyList()
+                    )
                 }
             }
         }
@@ -409,11 +418,24 @@ class ConvertViewModel @Inject constructor(
         loadHistoricalRates()
     }
 
-    private fun loadHistoricalRates() {
-        if (!_uiState.value.historicalRatesChart) return
-        val source = _uiState.value.sourceCurrency ?: return
-        val target = _uiState.value.targetCurrency ?: return
+    fun onTrendPairChange(source: Currency, target: Currency) {
+        if (source.code == target.code) return
+        _uiState.value = _uiState.value.copy(trendPair = source to target)
+        loadHistoricalRates()
+    }
 
+    private fun loadHistoricalRates() {
+        val current = _uiState.value
+        if (!current.historicalRatesChart) return
+        val source = current.trendSourceCurrency ?: return
+        val target = current.trendTargetCurrency ?: return
+        val codes = source.code to target.code
+        if (observedHistoricalPair == codes && historicalRatesJob?.isActive == true) return
+
+        if (observedHistoricalPair != codes) {
+            _uiState.value = current.copy(historicalRates = emptyList(), filteredHistoricalRates = emptyList())
+            observedHistoricalPair = codes
+        }
         historicalRatesJob?.cancel()
         historicalRatesJob = viewModelScope.launch {
             historicalRateRepository.observeHistoricalRates(source.code, target.code)

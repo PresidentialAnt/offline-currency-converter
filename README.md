@@ -1,12 +1,12 @@
 # Offline Currency Converter
 
-**Version:** 0.8.3
+**Version:** DEV
 
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get it on F-Droid"
+     alt="Get the original on F-Droid"
      height="80">](https://f-droid.org/packages/com.offlinecurrencyconverter.app/)
 
-A privacy-focused currency converter for Android that works completely offline. No account, no tracking, no analytics — just exchange rates in your pocket.
+A minimal currency converter for Android that works offline. No account, no tracking, no analytics.
 
 This fork is maintained by PresidentialAnt. The [original app](https://github.com/DavidNeurieder/offline-currency-converter) was created by David Neurieder.
 

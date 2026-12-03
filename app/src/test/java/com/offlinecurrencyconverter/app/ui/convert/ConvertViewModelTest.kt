@@ -285,6 +285,32 @@ class ConvertViewModelTest {
     }
 
     @Test
+    fun `trend selectors load their own pair without changing the conversion pair`() = runTest {
+        val previous = viewModel.uiState.value
+        val rates = listOf(
+            com.offlinecurrencyconverter.app.data.local.entity.HistoricalRateEntity(
+                baseCurrency = "GBP", targetCurrency = "JPY", rate = 195.0, date = "2024-01-01"
+            )
+        )
+        every { historicalRateRepository.observeHistoricalRates("GBP", "JPY") } returns flowOf(rates)
+
+        viewModel.onTrendPairChange(TestFixtures.GBP, TestFixtures.JPY)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val selected = viewModel.uiState.value
+        assertEquals(previous.sourceCurrency, selected.sourceCurrency)
+        assertEquals(previous.targetCurrency, selected.targetCurrency)
+        assertEquals(TestFixtures.GBP, selected.trendSourceCurrency)
+        assertEquals(TestFixtures.JPY, selected.trendTargetCurrency)
+        assertEquals(rates, selected.filteredHistoricalRates)
+
+        viewModel.onSourceCurrencyChange(TestFixtures.EUR)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(TestFixtures.GBP, viewModel.uiState.value.trendSourceCurrency)
+        assertEquals(rates, viewModel.uiState.value.filteredHistoricalRates)
+    }
+
+    @Test
     fun `multiCurrency conversions populated when enabled with favorites and rates`() = runTest {
         every { preferencesManager.multiCurrencyView } returns flowOf(true)
         every { currencyRepository.getAllCurrencies() } returns flowOf(TestFixtures.currenciesWithFavorites)

@@ -64,12 +64,15 @@ import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.domain.model.Currency
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
 import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
+import com.offlinecurrencyconverter.app.ui.components.CurrencySelectorButton
 import com.offlinecurrencyconverter.app.ui.components.FavoriteCurrencyRow
 import com.offlinecurrencyconverter.app.ui.components.LastSyncInfo
 import com.offlinecurrencyconverter.app.ui.components.RateChart
 import com.offlinecurrencyconverter.app.ui.components.RateChartSummary
 import com.offlinecurrencyconverter.app.ui.components.RecentConversionItem
 import com.offlinecurrencyconverter.app.ui.components.SwipeToRemoveFavorite
+
+private enum class TrendCurrencySide { Source, Target }
 
 @OptIn(ExperimentalMaterialApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +88,7 @@ fun ConvertScreen(
     var showSourceCurrencyPicker by remember { mutableStateOf(false) }
     var showTargetCurrencyPicker by remember { mutableStateOf(false) }
     var showAddFavoritePicker by rememberSaveable { mutableStateOf(false) }
+    var trendCurrencyPicker by rememberSaveable { mutableStateOf<TrendCurrencySide?>(null) }
     var pickerCurrency by remember { mutableStateOf<Currency?>(null) }
     var currencyToEdit by remember { mutableStateOf<String?>(null) }
     var trendSelected by rememberSaveable(uiState.historicalRatesChart) { mutableStateOf(false) }
@@ -203,8 +207,10 @@ fun ConvertScreen(
                         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp)
                     ) {
                         TrendChartCard(
-                            sourceCode = source.code,
-                            targetCode = uiState.targetCurrency?.code.orEmpty(),
+                            source = uiState.trendSourceCurrency,
+                            target = uiState.trendTargetCurrency,
+                            onSourceClick = { trendCurrencyPicker = TrendCurrencySide.Source },
+                            onTargetClick = { trendCurrencyPicker = TrendCurrencySide.Target },
                             selectedDays = uiState.selectedDateRange,
                             onDateRangeChange = viewModel::onDateRangeChange,
                             dataPoints = uiState.filteredHistoricalRates.map { it.date to it.rate }
@@ -336,6 +342,26 @@ fun ConvertScreen(
         }
     }
 
+    val trendSide = trendCurrencyPicker
+    val trendSource = uiState.trendSourceCurrency
+    val trendTarget = uiState.trendTargetCurrency
+    if (showTrend && trendSide != null && trendSource != null && trendTarget != null) {
+        val isSource = trendSide == TrendCurrencySide.Source
+        val other = if (isSource) trendTarget else trendSource
+        CurrencyPickerBottomSheet(
+            isVisible = true,
+            currencies = currencies.filterNot { it.code == other.code },
+            selectedCurrency = if (isSource) trendSource else trendTarget,
+            recentCurrencies = uiState.recentCurrencies.filterNot { it.code == other.code },
+            onCurrencySelected = { currency ->
+                if (isSource) viewModel.onTrendPairChange(currency, trendTarget)
+                else viewModel.onTrendPairChange(trendSource, currency)
+                trendCurrencyPicker = null
+            },
+            onDismiss = { trendCurrencyPicker = null }
+        )
+    }
+
     if (showAddFavoritePicker && uiState.multiCurrencyView && !showTrend) {
         CurrencyPickerBottomSheet(
             isVisible = true,
@@ -388,8 +414,10 @@ fun ConvertScreen(
 
 @Composable
 private fun TrendChartCard(
-    sourceCode: String,
-    targetCode: String,
+    source: Currency?,
+    target: Currency?,
+    onSourceClick: () -> Unit,
+    onTargetClick: () -> Unit,
     selectedDays: Int,
     onDateRangeChange: (Int) -> Unit,
     dataPoints: List<Pair<String, Double>>
@@ -402,11 +430,25 @@ private fun TrendChartCard(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(
-                text = stringResource(R.string.rate_trend, sourceCode, targetCode),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                TrendCurrencySelector(
+                    currency = source,
+                    label = stringResource(R.string.from),
+                    onClick = onSourceClick,
+                    modifier = Modifier.weight(1f),
+                    buttonTag = "trend_source_currency"
+                )
+                TrendCurrencySelector(
+                    currency = target,
+                    label = stringResource(R.string.to),
+                    onClick = onTargetClick,
+                    modifier = Modifier.weight(1f),
+                    buttonTag = "trend_target_currency"
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(7, 30, 90).forEach { days ->
                     FilterChip(
@@ -427,5 +469,24 @@ private fun TrendChartCard(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun TrendCurrencySelector(
+    currency: Currency?,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    buttonTag: String
+) {
+    Column(modifier = modifier) {
+        Text(label, style = MaterialTheme.typography.labelMedium)
+        CurrencySelectorButton(
+            currency = currency,
+            label = label,
+            onClick = onClick,
+            modifier = Modifier.fillMaxWidth().testTag(buttonTag)
+        )
     }
 }
