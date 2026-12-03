@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,14 +29,17 @@ import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.offlinecurrencyconverter.app.R
 import java.text.DecimalFormatSymbols
 import kotlinx.coroutines.awaitCancellation
 
 internal val CalculatorKeyboardOptions = KeyboardOptions(showKeyboardOnFocus = false)
+private const val MinimizeKey = "minimize"
 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
@@ -85,52 +91,69 @@ internal class ConversionAmountEditor {
 }
 
 @Composable
-internal fun CalculatorKeypad(onKey: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun CalculatorKeypad(
+    onKey: (String) -> Unit,
+    onMinimize: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val decimal = DecimalFormatSymbols.getInstance().decimalSeparator.toString()
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val rows = if (landscape) {
         listOf(
             listOf("7", "8", "9", "÷", "×", "⌫"),
             listOf("4", "5", "6", "−", "+", "AC"),
-            listOf("1", "2", "3", "0", decimal, "=")
+            listOf(MinimizeKey, "1", "2", "3", "0", decimal, "=")
         )
     } else {
         listOf(
             listOf("7", "8", "9", "÷"),
             listOf("4", "5", "6", "×"),
             listOf("1", "2", "3", "−"),
-            listOf("0", decimal, "⌫", "+"),
-            listOf("AC", "=")
+            listOf("AC", "0", decimal, "+"),
+            listOf(MinimizeKey, "⌫", "=")
         )
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Column(
             modifier = modifier.testTag("calculator_keypad"),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(4.4.dp)
         ) {
             rows.forEach { keys ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     keys.forEach { key ->
                         val colors = MaterialTheme.colorScheme
                         val operator = key.length == 1 && key.single() in NumberFormatter.AMOUNT_OPERATORS
-                        val weight = if (!landscape && key == "=") 3f else 1f
+                        val weight = if (!landscape && key == "=") 2f else 1f
+                        val isMinimize = key == MinimizeKey
                         Surface(
-                            onClick = { onKey(key) },
+                            onClick = { if (isMinimize) onMinimize() else onKey(key) },
                             modifier = Modifier.weight(weight)
+                                .padding(horizontal = 3.dp)
                                 .focusProperties { canFocus = false }
-                                .testTag("calculator_key_$key"),
+                                .testTag(if (isMinimize) "calculator_minimize" else "calculator_key_$key"),
                             color = when {
                                 key == "=" -> colors.primary
                                 operator -> colors.secondaryContainer
+                                isMinimize -> colors.surface
                                 else -> colors.surfaceContainerHigh
                             },
                             shape = RoundedCornerShape(12.dp)
                         ) {
                             Box(
-                                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                                modifier = Modifier.heightIn(min = 65.dp).padding(horizontal = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(key, style = MaterialTheme.typography.titleLarge)
+                                if (isMinimize) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = stringResource(R.string.hide_calculator_keypad)
+                                    )
+                                } else {
+                                    Text(key, style = MaterialTheme.typography.titleLarge)
+                                }
                             }
                         }
                     }

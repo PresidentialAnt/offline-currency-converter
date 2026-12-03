@@ -78,4 +78,5 @@
     <string name="theme_light">밝게</string>
     <string name="theme_dark">어둡게</string>
     <string name="retry">다시 시도</string>
+    <string name="hide_calculator_keypad">계산기 키패드 숨기기</string>
 </resources>

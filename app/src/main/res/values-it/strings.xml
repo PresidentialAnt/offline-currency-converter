@@ -78,4 +78,5 @@
     <string name="theme_light">Chiaro</string>
     <string name="theme_dark">Scuro</string>
     <string name="retry">Riprova</string>
+    <string name="hide_calculator_keypad">Nascondi tastierino della calcolatrice</string>
 </resources>

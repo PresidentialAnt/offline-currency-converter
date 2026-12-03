@@ -28,14 +28,20 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalTestApi::class)
     @Test
-    fun calculatorKeypadEvaluatesAndCloses() {
+    fun calculatorKeypadCanBeMinimizedAndReopened() {
         composeTestRule.waitUntilExactlyOneExists(hasTestTag("amount_input"), 15_000)
         composeTestRule.onNodeWithTag("amount_input").performClick()
 
-        listOf("AC", "8", "÷", "2", "+", "1", "=").forEach { key ->
+        listOf("AC", "8", "÷", "2", "+", "1").forEach { key ->
             composeTestRule.onNodeWithTag("calculator_key_$key").performClick()
         }
 
+        composeTestRule.onNodeWithTag("calculator_minimize").performClick()
+        composeTestRule.onNodeWithTag("calculator_keypad").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("amount_input").assert(editableTextIs("8÷2+1"))
+
+        composeTestRule.onNodeWithTag("amount_input").performClick()
+        composeTestRule.onNodeWithTag("calculator_key_=").performClick()
         composeTestRule.onNodeWithTag("amount_input").assert(editableTextIs("5"))
         composeTestRule.onNodeWithTag("calculator_keypad").assertDoesNotExist()
     }

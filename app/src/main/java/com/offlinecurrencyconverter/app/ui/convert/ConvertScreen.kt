@@ -345,6 +345,7 @@ fun ConvertScreen(
                                             focusManager.clearFocus()
                                         }
                                     },
+                                    onMinimize = { focusManager.clearFocus() },
                                     modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
                                 )
                             }

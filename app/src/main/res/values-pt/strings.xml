@@ -78,4 +78,5 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Escuro</string>
     <string name="retry">Tentar novamente</string>
+    <string name="hide_calculator_keypad">Ocultar teclado da calculadora</string>
 </resources>

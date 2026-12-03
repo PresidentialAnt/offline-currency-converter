@@ -78,4 +78,5 @@
     <string name="theme_light">浅色</string>
     <string name="theme_dark">深色</string>
     <string name="retry">重试</string>
+    <string name="hide_calculator_keypad">隐藏计算器键盘</string>
 </resources>

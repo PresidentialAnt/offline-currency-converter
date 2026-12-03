@@ -78,4 +78,5 @@
     <string name="theme_light">ライト</string>
     <string name="theme_dark">ダーク</string>
     <string name="retry">再試行</string>
+    <string name="hide_calculator_keypad">電卓キーパッドを隠す</string>
 </resources>
