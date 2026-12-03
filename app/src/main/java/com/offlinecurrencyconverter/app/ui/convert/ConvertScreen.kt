@@ -62,6 +62,9 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.domain.model.Currency
+import com.offlinecurrencyconverter.app.ui.components.CalculatorKeypad
+import com.offlinecurrencyconverter.app.ui.components.CalculatorTextInput
+import com.offlinecurrencyconverter.app.ui.components.ConversionAmountEditor
 import com.offlinecurrencyconverter.app.ui.components.ConversionCard
 import com.offlinecurrencyconverter.app.ui.components.CurrencyPickerBottomSheet
 import com.offlinecurrencyconverter.app.ui.components.CurrencySelectorButton
@@ -93,12 +96,14 @@ fun ConvertScreen(
     var currencyToEdit by remember { mutableStateOf<String?>(null) }
     var trendSelected by rememberSaveable(uiState.historicalRatesChart) { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+    val amountEditor = remember { ConversionAmountEditor() }
     val listState = rememberLazyListState()
     val source = uiState.sourceCurrency
     val showTrend = uiState.historicalRatesChart && trendSelected
     val availableCurrencies = remember(currencies) { currencies.filterNot { it.isFavorite } }
 
     BackHandler(enabled = showTrend) { trendSelected = false }
+    BackHandler(enabled = !showTrend && amountEditor.isFocused) { focusManager.clearFocus() }
 
     fun promoteCurrency(currency: Currency, editAmount: Boolean) {
         if (currency.code == source?.code) return
@@ -217,117 +222,131 @@ fun ConvertScreen(
                         )
                     }
                 } else {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.weight(1f).fillMaxWidth().testTag("converter_list"),
-                            contentPadding = PaddingValues(
-                                start = 18.dp,
-                                end = 18.dp,
-                                top = if (uiState.multiCurrencyView) 0.dp else 8.dp,
-                                bottom = 8.dp
-                            ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (uiState.multiCurrencyView) {
-                                val comparisons = uiState.multiCurrencyConversions
-                                val currencyRow: @Composable (MultiCurrencyResult) -> Unit = { row ->
-                                    FavoriteCurrencyRow(
-                                        row = row,
-                                        source = source,
-                                        amount = amount,
-                                        onAmountChange = viewModel::onAmountChange,
-                                        onPromote = { promoteCurrency(row.currency, editAmount = true) },
-                                        onOpenPicker = {
-                                            pickerCurrency = row.currency
-                                            showSourceCurrencyPicker = true
-                                        },
-                                        editAmount = currencyToEdit == row.currency.code,
-                                        onEditStarted = { currencyToEdit = null },
-                                        containerColor = rowColor
-                                    )
-                                }
-                                stickyHeader(key = source.code) {
-                                    Column(
-                                        modifier = Modifier
-                                            .zIndex(1f)
-                                            .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(260))
-                                            .fillMaxWidth()
-                                            .background(background)
-                                            .padding(vertical = 8.dp)
-                                    ) {
-                                        currencyRow(MultiCurrencyResult(source, rate = null, convertedAmount = null))
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(top = 8.dp),
-                                            color = colors.onSurface.copy(alpha = 0.12f)
+                    CalculatorTextInput {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier.weight(1f).fillMaxWidth().testTag("converter_list"),
+                                contentPadding = PaddingValues(
+                                    start = 18.dp,
+                                    end = 18.dp,
+                                    top = if (uiState.multiCurrencyView) 0.dp else 8.dp,
+                                    bottom = 8.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (uiState.multiCurrencyView) {
+                                    val comparisons = uiState.multiCurrencyConversions
+                                    val currencyRow: @Composable (MultiCurrencyResult) -> Unit = { row ->
+                                        FavoriteCurrencyRow(
+                                            row = row,
+                                            source = source,
+                                            amount = amount,
+                                            onAmountChange = viewModel::onAmountChange,
+                                                amountEditor = amountEditor,
+                                            onPromote = { promoteCurrency(row.currency, editAmount = true) },
+                                            onOpenPicker = {
+                                                pickerCurrency = row.currency
+                                                showSourceCurrencyPicker = true
+                                            },
+                                            editAmount = currencyToEdit == row.currency.code,
+                                            onEditStarted = { currencyToEdit = null },
+                                            containerColor = rowColor
+                                        )
+                                    }
+                                    stickyHeader(key = source.code) {
+                                        Column(
+                                            modifier = Modifier
+                                                .zIndex(1f)
+                                                .animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = tween(260))
+                                                .fillMaxWidth()
+                                                .background(background)
+                                                .padding(vertical = 8.dp)
+                                        ) {
+                                            currencyRow(MultiCurrencyResult(source, rate = null, convertedAmount = null))
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(top = 8.dp),
+                                                color = colors.onSurface.copy(alpha = 0.12f)
+                                            )
+                                        }
+                                    }
+                                    items(comparisons, key = { it.currency.code }) { row ->
+                                        SwipeToRemoveFavorite(
+                                            onRemove = { viewModel.onFavoriteToggle(row.currency.code, false) },
+                                            modifier = Modifier.animateItem(placementSpec = tween(260))
+                                        ) {
+                                            currencyRow(row)
+                                        }
+                                    }
+                                    item {
+                                        LastSyncInfo(uiState.lastSyncTime, modifier = Modifier.padding(horizontal = 4.dp))
+                                    }
+                                } else {
+                                    item {
+                                        ConversionCard(
+                                            amount = amount,
+                                            onAmountChange = viewModel::onAmountChange,
+                                            amountEditor = amountEditor,
+                                            sourceCurrency = source,
+                                            targetCurrency = uiState.targetCurrency,
+                                            onSourceCurrencyClick = { showSourceCurrencyPicker = true },
+                                            onTargetCurrencyClick = { showTargetCurrencyPicker = true },
+                                            onSwap = viewModel::swapCurrencies,
+                                            conversionResult = uiState.conversionResult,
+                                            error = uiState.error,
+                                            lastSyncTime = uiState.lastSyncTime
                                         )
                                     }
                                 }
-                                items(comparisons, key = { it.currency.code }) { row ->
-                                    SwipeToRemoveFavorite(
-                                        onRemove = { viewModel.onFavoriteToggle(row.currency.code, false) },
-                                        modifier = Modifier.animateItem(placementSpec = tween(260))
-                                    ) {
-                                        currencyRow(row)
+
+                                if (recentConversions.isNotEmpty()) {
+                                    item {
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Text(
+                                            text = stringResource(R.string.recent_conversions),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.testTag("recent_conversions_header")
+                                        )
+                                    }
+
+                                    items(recentConversions.take(5)) { conversion ->
+                                        RecentConversionItem(conversion = conversion)
                                     }
                                 }
-                                item {
-                                    LastSyncInfo(uiState.lastSyncTime, modifier = Modifier.padding(horizontal = 4.dp))
-                                }
-                            } else {
-                                item {
-                                    ConversionCard(
-                                        amount = amount,
-                                        onAmountChange = viewModel::onAmountChange,
-                                        sourceCurrency = source,
-                                        targetCurrency = uiState.targetCurrency,
-                                        onSourceCurrencyClick = { showSourceCurrencyPicker = true },
-                                        onTargetCurrencyClick = { showTargetCurrencyPicker = true },
-                                        onSwap = viewModel::swapCurrencies,
-                                        conversionResult = uiState.conversionResult,
-                                        error = uiState.error,
-                                        lastSyncTime = uiState.lastSyncTime
-                                    )
-                                }
                             }
-
-                            if (recentConversions.isNotEmpty()) {
-                                item {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.recent_conversions),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.testTag("recent_conversions_header")
-                                    )
-                                }
-
-                                items(recentConversions.take(5)) { conversion ->
-                                    RecentConversionItem(conversion = conversion)
-                                }
-                            }
-                        }
-                        if (uiState.multiCurrencyView) {
-                            Surface(
-                                onClick = {
-                                    focusManager.clearFocus()
-                                    showAddFavoritePicker = true
-                                },
-                                enabled = availableCurrencies.isNotEmpty(),
-                                modifier = Modifier.fillMaxWidth()
-                                    .padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
-                                    .testTag("add_favorite_row"),
-                                shape = RoundedCornerShape(22.dp),
-                                color = rowColor
-                            ) {
-                                Row(
-                                    modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                            if (uiState.multiCurrencyView) {
+                                Surface(
+                                    onClick = {
+                                        focusManager.clearFocus()
+                                        showAddFavoritePicker = true
+                                    },
+                                    enabled = availableCurrencies.isNotEmpty(),
+                                    modifier = Modifier.fillMaxWidth()
+                                        .padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
+                                        .testTag("add_favorite_row"),
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = rowColor
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
-                                    Text(stringResource(R.string.add_favorite), style = MaterialTheme.typography.titleMedium)
+                                    Row(
+                                        modifier = Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(Icons.Default.Add, contentDescription = null)
+                                        Text(stringResource(R.string.add_favorite), style = MaterialTheme.typography.titleMedium)
+                                    }
                                 }
+                            }
+                            if (amountEditor.isFocused) {
+                                CalculatorKeypad(
+                                    onKey = { key ->
+                                        if (amountEditor.press(key, amount, viewModel::onAmountChange)) {
+                                            focusManager.clearFocus()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, bottom = 8.dp)
+                                )
                             }
                         }
                     }

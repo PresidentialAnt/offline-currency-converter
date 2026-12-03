@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.res.painterResource
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
@@ -36,19 +35,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,7 +58,7 @@ private val ResultAreaHeight = 132.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ConversionCard(
+internal fun ConversionCard(
     amount: String,
     onAmountChange: (String) -> Unit,
     sourceCurrency: Currency?,
@@ -73,14 +70,13 @@ fun ConversionCard(
     error: String?,
     lastSyncTime: Long?,
     modifier: Modifier = Modifier,
-    detectionInfo: String? = null
+    detectionInfo: String? = null,
+    amountEditor: ConversionAmountEditor = remember { ConversionAmountEditor() }
 ) {
     val focusRequester = remember { FocusRequester() }
-    val keyboardController = LocalSoftwareKeyboardController.current
 
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
-        keyboardController?.show()
     }
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -106,20 +102,16 @@ fun ConversionCard(
             Spacer(modifier = Modifier.height(16.dp))
 
             OutlinedTextField(
-                value = amount,
-                onValueChange = onAmountChange,
+                value = amountEditor.value(amount),
+                onValueChange = { amountEditor.update(it, onAmountChange) },
                 label = { Text(stringResource(R.string.amount)) },
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Text, autoCorrectEnabled = false,
-                    imeAction = ImeAction.Done
-                ),
+                keyboardOptions = CalculatorKeyboardOptions,
                 trailingIcon = {
                     if (amount.isNotEmpty()) {
                         IconButton(
                             onClick = {
-                                onAmountChange("")
+                                amountEditor.press("AC", amount, onAmountChange)
                                 focusRequester.requestFocus()
-                                keyboardController?.show()
                             }
                         ) {
                             Icon(
@@ -132,6 +124,7 @@ fun ConversionCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
+                    .onFocusChanged { amountEditor.isFocused = it.isFocused }
                     .testTag("amount_input"),
                 singleLine = true
             )

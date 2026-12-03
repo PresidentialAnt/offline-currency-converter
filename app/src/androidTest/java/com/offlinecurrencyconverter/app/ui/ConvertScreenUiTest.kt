@@ -26,6 +26,20 @@ class ConvertScreenUiTest {
     @get:Rule
     val composeTestRule = createAndroidComposeRule<MainActivity>()
 
+    @OptIn(ExperimentalTestApi::class)
+    @Test
+    fun calculatorKeypadEvaluatesAndCloses() {
+        composeTestRule.waitUntilExactlyOneExists(hasTestTag("amount_input"), 15_000)
+        composeTestRule.onNodeWithTag("amount_input").performClick()
+
+        listOf("AC", "8", "÷", "2", "+", "1", "=").forEach { key ->
+            composeTestRule.onNodeWithTag("calculator_key_$key").performClick()
+        }
+
+        composeTestRule.onNodeWithTag("amount_input").assert(editableTextIs("5"))
+        composeTestRule.onNodeWithTag("calculator_keypad").assertDoesNotExist()
+    }
+
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun TC_001_enterAmount_verifyConversion() {
