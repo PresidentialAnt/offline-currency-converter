@@ -1,10 +1,6 @@
 # Offline Currency Converter
 
-**Version:** DEV
-
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-     alt="Get the original on F-Droid"
-     height="80">](https://f-droid.org/packages/com.offlinecurrencyconverter.app/)
+**Version:** 0.8.4
 
 A minimal currency converter for Android that works offline. No account, no tracking, no analytics.
 
