@@ -1,8 +1,12 @@
 package com.offlinecurrencyconverter.app.ui.components
 
+import android.content.ClipData
+import android.os.Build
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,7 +45,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -49,6 +58,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.domain.model.Currency
 import com.offlinecurrencyconverter.app.ui.convert.MultiCurrencyResult
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun SwipeToRemoveFavorite(
@@ -115,11 +126,50 @@ internal fun FavoriteCurrencyRow(
     val currency = row.currency
     val isSource = currency.code == source.code
     val shape = RoundedCornerShape(22.dp)
-    val rowModifier = if (isSource) Modifier else Modifier.clickable(
-        role = Role.Button,
-        onClickLabel = stringResource(R.string.enter_amount),
-        onClick = onPromote
-    )
+    val displayedAmount = row.convertedAmount?.let(NumberFormatter::formatRowAmount)
+    val copyValue = if (isSource) {
+        NumberFormatter.parseConversionAmount(amount)?.let {
+            if (amount.any { character -> character in NumberFormatter.AMOUNT_OPERATORS }) {
+                NumberFormatter.formatCalculatedAmount(it)
+            } else {
+                amount
+            }
+        }
+    } else {
+        displayedAmount
+    }
+    val clipboard = LocalClipboard.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val copyLabel = stringResource(R.string.copy_result)
+    val onCopy: (() -> Unit)? = copyValue?.let { value ->
+        {
+            scope.launch {
+                clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(currency.code, value)))
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    Toast.makeText(context, R.string.result_copied, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+    val rowModifier = when {
+        !isSource -> Modifier.combinedClickable(
+            role = Role.Button,
+            onClickLabel = stringResource(R.string.enter_amount),
+            onLongClickLabel = copyLabel,
+            onLongClick = onCopy,
+            onClick = onPromote
+        )
+        onCopy != null -> Modifier
+            .pointerInput(copyValue) { detectTapGestures(onLongPress = { onCopy() }) }
+            .semantics {
+                onLongClick(label = copyLabel) {
+                    onCopy()
+                    true
+                }
+            }
+        else -> Modifier
+    }
 
     Surface(
         modifier = modifier.fillMaxWidth().clip(shape).then(rowModifier)
@@ -182,7 +232,7 @@ internal fun FavoriteCurrencyRow(
                         horizontalAlignment = Alignment.End
                     ) {
                         Text(
-                            text = row.convertedAmount?.let(NumberFormatter::formatRowAmount) ?: "-",
+                            text = displayedAmount ?: "-",
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Medium,
                             autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = 24.sp, stepSize = 1.sp),

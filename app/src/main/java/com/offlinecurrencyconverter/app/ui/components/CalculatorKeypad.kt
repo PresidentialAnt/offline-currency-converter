@@ -30,7 +30,6 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import java.math.BigDecimal
 import java.text.DecimalFormatSymbols
 import kotlinx.coroutines.awaitCancellation
 
@@ -64,8 +63,7 @@ internal class ConversionAmountEditor {
             "AC" -> update(TextFieldValue(), onAmountChange)
             "=" -> {
                 val result = NumberFormatter.parseConversionAmount(amount) ?: return amount.isBlank()
-                val decimal = DecimalFormatSymbols.getInstance().decimalSeparator
-                val number = BigDecimal.valueOf(result).stripTrailingZeros().toPlainString().replace('.', decimal)
+                val number = NumberFormatter.formatCalculatedAmount(result)
                 update(TextFieldValue(number, TextRange(number.length)), onAmountChange)
                 return true
             }

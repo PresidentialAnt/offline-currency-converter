@@ -2,9 +2,15 @@ package com.offlinecurrencyconverter.app.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.Clipboard
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -14,13 +20,18 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.offlinecurrencyconverter.app.domain.model.Currency
+import com.offlinecurrencyconverter.app.ui.components.ConversionAmountEditor
+import com.offlinecurrencyconverter.app.ui.components.FavoriteCurrencyRow
+import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import com.offlinecurrencyconverter.app.ui.convert.ConvertScreen
 import com.offlinecurrencyconverter.app.ui.convert.ConvertUiState
 import com.offlinecurrencyconverter.app.ui.convert.ConvertViewModel
 import com.offlinecurrencyconverter.app.ui.convert.MultiCurrencyResult
 import com.offlinecurrencyconverter.app.ui.theme.OfflineCurrencyConverterTheme
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -31,6 +42,40 @@ class ConverterLayoutUiTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Test
+    fun holdingAConvertedRowCopiesItsDisplayedAmount() {
+        val source = Currency(code = "USD", name = "US Dollar", symbol = "$")
+        val target = Currency(code = "EUR", name = "Euro", symbol = "€")
+        val clipboard = mockk<Clipboard>()
+        val copied = slot<ClipEntry>()
+        coEvery { clipboard.setClipEntry(capture(copied)) } returns Unit
+        var promotions = 0
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalClipboard provides clipboard) {
+                OfflineCurrencyConverterTheme {
+                    FavoriteCurrencyRow(
+                        row = MultiCurrencyResult(target, rate = 0.925, convertedAmount = 92.5),
+                        source = source,
+                        amount = "100",
+                        onAmountChange = {},
+                        amountEditor = ConversionAmountEditor(),
+                        onPromote = { promotions++ },
+                        onOpenPicker = {},
+                        editAmount = false,
+                        onEditStarted = {},
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer
+                    )
+                }
+            }
+        }
+
+        composeTestRule.onNodeWithTag("currency_row_EUR").performTouchInput { longClick() }
+        composeTestRule.runOnIdle {
+            assertEquals(NumberFormatter.formatRowAmount(92.5), copied.captured.clipData.getItemAt(0).text.toString())
+            assertEquals(0, promotions)
+        }
+    }
 
     @Test
     fun scrollingFavoritesKeepsTheBaseCurrencyPinned() {

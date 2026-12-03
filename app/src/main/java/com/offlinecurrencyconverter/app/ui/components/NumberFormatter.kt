@@ -15,6 +15,10 @@ object NumberFormatter {
     fun formatConversionInput(input: String, locale: Locale = Locale.getDefault()): String =
         if (input.any { it in AMOUNT_OPERATORS }) input else formatInput(input, locale)
 
+    fun formatCalculatedAmount(amount: Double, locale: Locale = Locale.getDefault()): String =
+        BigDecimal.valueOf(amount).stripTrailingZeros().toPlainString()
+            .replace('.', DecimalFormatSymbols.getInstance(locale).decimalSeparator)
+
     fun parseConversionAmount(input: String, locale: Locale = Locale.getDefault()): Double? {
         val amount = if (input.any { it in AMOUNT_OPERATORS }) {
             evaluateExpression(input, locale)
