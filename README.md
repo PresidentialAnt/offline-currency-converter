@@ -8,6 +8,8 @@
 
 A privacy-focused currency converter for Android that works completely offline. No account, no tracking, no analytics — just exchange rates in your pocket.
 
+This fork is maintained by PresidentialAnt. The [original app](https://github.com/DavidNeurieder/offline-currency-converter) was created by David Neurieder.
+
 ## How It Works
 
 The app fetches exchange rates from the free [Frankfurter API](https://frankfurter.app) (powered by the European Central Bank) and stores them locally using Room. Once synced, all conversions happen entirely offline. You can configure the sync interval in settings (6h, 12h, 24h, 48h, weekly, or manual only), and a background WorkManager job keeps rates up to date.
