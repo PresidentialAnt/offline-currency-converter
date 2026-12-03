@@ -1,6 +1,6 @@
 package com.offlinecurrencyconverter.app.ui.components
 
-import java.math.BigInteger
+import java.math.BigDecimal
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
@@ -19,6 +19,17 @@ object NumberFormatter {
             format.maximumFractionDigits = decimalPlaces
         }
         return format.format(amount)
+    }
+
+    fun formatRowAmount(amount: Double): String {
+        // Keep small, nonzero conversions editable without rounding them down to zero.
+        val decimals = if (amount > 0.0 && amount < 0.01) {
+            val value = BigDecimal.valueOf(amount)
+            value.scale() - value.precision() + 2
+        } else {
+            2
+        }
+        return formatAmount(amount, decimals)
     }
 
     fun formatCurrency(amount: Double, symbol: String, code: String): String {
@@ -86,9 +97,17 @@ object NumberFormatter {
         var cleaned = input.replace(groupingSep.toString(), "")
         cleaned = cleaned.replace(decimalSep.toString(), ".")
         cleaned = cleaned.replace(" ", "").replace("\u00A0", "")
-        cleaned = cleaned.filter { it.isDigit() || it == '.' || it == '-' }
+        val normalized = buildString {
+            cleaned.forEach { character ->
+                val digit = character.digitToIntOrNull()
+                when {
+                    digit != null -> append(digit)
+                    character == '.' || character == '-' -> append(character)
+                }
+            }
+        }
 
-        val result = cleaned.toDoubleOrNull()
+        val result = normalized.toDoubleOrNull()
         if (result != null) return result
 
         // Fallback for US-style input regardless of locale.

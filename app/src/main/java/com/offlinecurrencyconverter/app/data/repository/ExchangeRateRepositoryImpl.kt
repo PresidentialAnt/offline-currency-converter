@@ -53,15 +53,23 @@ class ExchangeRateRepositoryImpl @Inject constructor(
             .map { it.toDomain() }
             .filter { it.rate.isValidExchangeRate() }
 
-        return allEurRates.filter { it.targetCurrency != baseCurrency }.map { eurToTarget ->
-            ExchangeRate(
-                baseCurrency = baseCurrency,
-                targetCurrency = eurToTarget.targetCurrency,
-                rate = eurToTarget.rate / eurToBase.rate,
-                lastUpdated = maxOf(eurToBase.lastUpdated, eurToTarget.lastUpdated),
-                isOfflineAvailable = eurToBase.isOfflineAvailable && eurToTarget.isOfflineAvailable
-            )
-        }
+        val baseToEur = eurToBase.copy(
+            baseCurrency = baseCurrency,
+            targetCurrency = BASE_CURRENCY,
+            rate = 1.0 / eurToBase.rate
+        )
+        val crossRates = allEurRates
+            .filter { it.targetCurrency != baseCurrency && it.targetCurrency != BASE_CURRENCY }
+            .map { eurToTarget ->
+                ExchangeRate(
+                    baseCurrency = baseCurrency,
+                    targetCurrency = eurToTarget.targetCurrency,
+                    rate = eurToTarget.rate / eurToBase.rate,
+                    lastUpdated = maxOf(eurToBase.lastUpdated, eurToTarget.lastUpdated),
+                    isOfflineAvailable = eurToBase.isOfflineAvailable && eurToTarget.isOfflineAvailable
+                )
+            }
+        return (crossRates + baseToEur).filter { it.rate.isValidExchangeRate() }
     }
 
     override suspend fun getRate(baseCurrency: String, targetCurrency: String): ExchangeRate? {

@@ -1,20 +1,49 @@
 package com.offlinecurrencyconverter.app.ui.components
 
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import com.offlinecurrencyconverter.app.MainActivity
+import com.offlinecurrencyconverter.app.domain.model.Currency
+import com.offlinecurrencyconverter.app.ui.theme.OfflineCurrencyConverterTheme
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
 class ConversionCardUiTest {
 
     @get:Rule
-    val composeTestRule = createAndroidComposeRule<MainActivity>()
+    val composeTestRule = createComposeRule()
+
+    @Before
+    fun showSingleCurrencyCard() {
+        val usd = Currency(code = "USD", name = "US Dollar", symbol = "$")
+        val eur = Currency(code = "EUR", name = "Euro", symbol = "€")
+        composeTestRule.setContent {
+            var amount by remember { mutableStateOf("") }
+            OfflineCurrencyConverterTheme {
+                ConversionCard(
+                    amount = amount,
+                    onAmountChange = { amount = it },
+                    sourceCurrency = usd,
+                    targetCurrency = eur,
+                    onSourceCurrencyClick = {},
+                    onTargetCurrencyClick = {},
+                    onSwap = {},
+                    conversionResult = null,
+                    error = null,
+                    lastSyncTime = null
+                )
+            }
+        }
+    }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test

@@ -56,8 +56,6 @@ import android.widget.Toast
 import com.offlinecurrencyconverter.app.R
 import com.offlinecurrencyconverter.app.domain.model.ConversionResult
 import com.offlinecurrencyconverter.app.domain.model.Currency
-import com.offlinecurrencyconverter.app.ui.convert.MultiCurrencyResult
-import java.text.DecimalFormat
 
 private val ResultAreaHeight = 132.dp
 
@@ -74,7 +72,6 @@ fun ConversionCard(
     conversionResult: ConversionResult?,
     error: String?,
     lastSyncTime: Long?,
-    multiCurrencyConversions: List<MultiCurrencyResult> = emptyList(),
     modifier: Modifier = Modifier,
     detectionInfo: String? = null
 ) {
@@ -104,26 +101,7 @@ fun ConversionCard(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.testTag("last_sync_info")
-            ) {
-                val syncColor = when {
-                    lastSyncTime == null -> Color(0xFFD32F2F)
-                    System.currentTimeMillis() - lastSyncTime < 24 * 60 * 60 * 1000 -> Color(0xFF2E7D32)
-                    System.currentTimeMillis() - lastSyncTime < 48 * 60 * 60 * 1000 -> Color(0xFFF9A825)
-                    else -> Color(0xFFD32F2F)
-                }
-                Canvas(modifier = Modifier.size(8.dp)) {
-                    drawCircle(color = syncColor)
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = formatLastSyncTimeComposable(lastSyncTime),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            LastSyncInfo(lastSyncTime)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -194,71 +172,6 @@ fun ConversionCard(
                 error = error,
                 conversionResult = conversionResult
             )
-
-            if (multiCurrencyConversions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.quick_convert),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("multi_currency_section")
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                multiCurrencyConversions.forEach { result ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp)
-                        ) {
-                            FlagDrawables.getFlagResource(result.currency.code)?.let { resId ->
-                                Image(
-                                    painter = painterResource(id = resId),
-                                    contentDescription = "${result.currency.name} flag",
-                                    modifier = Modifier
-                                        .size(20.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                            }
-                            Text(
-                                text = result.currency.code,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = result.currency.name,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Text(
-                            text = result.convertedAmount?.let {
-                                "${result.currency.symbol}${
-                                    NumberFormatter.formatAmount(it, 2)
-                                }"
-                            } ?: "-",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("multi_result_${result.currency.code}")
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -398,6 +311,30 @@ fun CurrencySelectorButton(
                 style = MaterialTheme.typography.bodyLarge
             )
         }
+    }
+}
+
+@Composable
+internal fun LastSyncInfo(lastSyncTime: Long?, modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier.testTag("last_sync_info")
+    ) {
+        val syncColor = when {
+            lastSyncTime == null -> Color(0xFFD32F2F)
+            System.currentTimeMillis() - lastSyncTime < 24 * 60 * 60 * 1000 -> Color(0xFF2E7D32)
+            System.currentTimeMillis() - lastSyncTime < 48 * 60 * 60 * 1000 -> Color(0xFFF9A825)
+            else -> Color(0xFFD32F2F)
+        }
+        Canvas(modifier = Modifier.size(8.dp)) {
+            drawCircle(color = syncColor)
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = formatLastSyncTimeComposable(lastSyncTime),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

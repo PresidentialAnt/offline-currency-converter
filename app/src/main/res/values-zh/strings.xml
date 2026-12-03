@@ -5,6 +5,7 @@
 
     <!-- Navigation -->
     <string name="nav_convert">货币转换</string>
+    <string name="nav_trend">汇率走势</string>
     <string name="nav_settings">设置</string>
 
     <!-- Settings Screen -->
@@ -37,9 +38,9 @@
     <string name="chart_range_days">%1$dD</string>
     <string name="quick_convert">收藏</string>
     <string name="multi_currency_view">多币种视图</string>
-    <string name="multi_currency_view_description">在结果下方显示所有收藏货币的换算</string>
+    <string name="multi_currency_view_description">显示所有收藏货币的换算</string>
     <string name="historical_rates_chart">历史汇率趋势</string>
-    <string name="historical_rates_chart_description">在转换界面显示趋势图</string>
+    <string name="historical_rates_chart_description">显示汇率走势标签页</string>
     <string name="sync_historical_data">同步历史数据</string>
     <string name="syncing_historical_data">正在同步历史数据…</string>
     <string name="historical_sync_completed">历史数据已更新</string>

@@ -34,6 +34,8 @@ class PreferencesManager @Inject constructor(
         val MULTI_CURRENCY_VIEW = booleanPreferencesKey("multi_currency_view")
         val HISTORICAL_RATES_CHART = booleanPreferencesKey("historical_rates_chart")
         val FAVORITES_INITIALIZED = booleanPreferencesKey("favorites_initialized")
+        val CONVERTER_CURRENCY_ORDER = stringPreferencesKey("converter_currency_order")
+        val CONVERTER_PREVIOUS_BASES = stringPreferencesKey("converter_previous_bases")
         val AMOUNT = stringPreferencesKey("amount")
         val CHART_DATE_RANGE = intPreferencesKey("chart_date_range")
         val LAST_INSTALLED_VERSION = intPreferencesKey("last_installed_version")
@@ -80,6 +82,14 @@ class PreferencesManager @Inject constructor(
         prefs[Keys.FAVORITES_INITIALIZED] ?: false
     }
 
+    val converterCurrencyOrder: Flow<List<String>> = dataStore.data.map { prefs ->
+        prefs[Keys.CONVERTER_CURRENCY_ORDER]?.split(",")?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    val converterPreviousBases: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[Keys.CONVERTER_PREVIOUS_BASES]?.split(",")?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+    }
+
     val amount: Flow<String> = dataStore.data.map { prefs ->
         prefs[Keys.AMOUNT] ?: ""
     }
@@ -108,6 +118,30 @@ class PreferencesManager @Inject constructor(
             prefs[Keys.TARGET_CURRENCY] = code
         }
         updateWidget()
+    }
+
+    suspend fun saveConverterRows(
+        source: String,
+        target: String,
+        amount: String,
+        order: List<String>,
+        previousBases: Set<String>
+    ) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SOURCE_CURRENCY] = source
+            prefs[Keys.TARGET_CURRENCY] = target
+            prefs[Keys.AMOUNT] = amount
+            prefs[Keys.CONVERTER_CURRENCY_ORDER] = order.joinToString(",")
+            prefs[Keys.CONVERTER_PREVIOUS_BASES] = previousBases.joinToString(",")
+        }
+        updateWidget()
+    }
+
+    suspend fun removeConverterPreviousBase(code: String) {
+        dataStore.edit { prefs ->
+            val previousBases = prefs[Keys.CONVERTER_PREVIOUS_BASES]?.split(",").orEmpty()
+            prefs[Keys.CONVERTER_PREVIOUS_BASES] = previousBases.filterNot { it == code }.joinToString(",")
+        }
     }
 
     suspend fun saveSyncInterval(hours: Long) {

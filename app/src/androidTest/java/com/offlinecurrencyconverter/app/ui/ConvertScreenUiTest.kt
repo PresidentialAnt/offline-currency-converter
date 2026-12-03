@@ -6,11 +6,11 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performClick
@@ -40,16 +40,20 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_002_swapCurrencies_verifyChange() {
+    fun TC_002_tapFavorite_movesItToTheTop() {
         composeTestRule.onNodeWithTag("amount_input")
             .performTextInput("100")
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("swap_button")
+        val code = visibleFavoriteCode()
+        composeTestRule.onNodeWithTag("currency_row_$code")
             .performClick()
 
         composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("source_row_$code").assertExists()
+        composeTestRule.onNodeWithTag("currency_row_$code").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("amount_input").assertIsFocused()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -109,26 +113,26 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_008_swapButtonChangesCurrencies() {
-        composeTestRule.onNodeWithTag("amount_input")
-            .performTextInput("50")
-
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("swap_button")
-            .performClick()
-
-        composeTestRule.waitForIdle()
-
-        composeTestRule.onNodeWithTag("swap_button")
-            .assertExists()
+    fun TC_008_favoriteDropdownOpensCurrencyPicker() {
+        val code = visibleFavoriteCode()
+        composeTestRule.onNodeWithTag("currency_picker_$code").performClick()
+        composeTestRule.onNodeWithTag("currency_picker_sheet").assertExists()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalTestApi::class)
     @Test
-    fun TC_009_rateChart_displayedByDefault() {
-        composeTestRule.onNodeWithTag("rate_chart")
-            .assertExists()
+    fun TC_009_rateChart_hasItsOwnTab() {
+        composeTestRule.waitUntilExactlyOneExists(hasTestTag("trend_tab"), 15_000)
+        composeTestRule.onNodeWithTag("convert_tab").assertIsSelected()
+        composeTestRule.onNodeWithTag("rate_chart").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("trend_tab").performClick().assertIsSelected()
+        composeTestRule.onNodeWithTag("rate_chart").assertExists()
+        composeTestRule.onNodeWithTag("converter_list").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("convert_tab").performClick().assertIsSelected()
+        composeTestRule.onNodeWithTag("rate_chart").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("amount_input").assertExists()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -139,8 +143,7 @@ class ConvertScreenUiTest {
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("multi_currency_section")
-            .assertExists()
+        composeTestRule.onNodeWithTag("currency_row_${visibleFavoriteCode()}").assertExists()
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -151,17 +154,16 @@ class ConvertScreenUiTest {
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("multi_currency_section")
-            .assertExists()
+        val code = visibleFavoriteCode()
+        composeTestRule.onNodeWithTag("currency_row_$code").assertExists()
 
         composeTestRule.onNodeWithTag("amount_input")
             .performTextClearance()
 
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithTag("multi_currency_section")
-            .assertExists()
-        composeTestRule.onNodeWithTag("multi_result_EUR")
+        composeTestRule.onNodeWithTag("currency_row_$code").assertExists()
+        composeTestRule.onNodeWithTag("multi_result_$code", useUnmergedTree = true)
             .assertTextEquals("-")
     }
 
@@ -229,14 +231,18 @@ class ConvertScreenUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalTestApi::class)
     @Test
-    fun TC_015_initialState_amountFieldFocused() {
+    fun TC_015_promotedCurrency_amountFieldFocused() {
         composeTestRule.waitUntilExactlyOneExists(hasTestTag("amount_input"), 10_000)
 
-        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("currency_row_${visibleFavoriteCode()}").performClick()
 
         composeTestRule.onNodeWithTag("amount_input")
             .assertIsFocused()
     }
+
+    private fun visibleFavoriteCode(): String =
+        if (composeTestRule.onAllNodesWithTag("currency_row_EUR").fetchSemanticsNodes().isNotEmpty()) "EUR"
+        else "GBP"
 }
 
 private fun editableTextIs(expected: String) = SemanticsMatcher("EditableText is $expected") { node ->

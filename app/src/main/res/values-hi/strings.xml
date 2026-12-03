@@ -5,6 +5,7 @@
 
     <!-- Navigation -->
     <string name="nav_convert">मुद्रा परिवर्तन</string>
+    <string name="nav_trend">रुझान</string>
     <string name="nav_settings">सेटिंग्स</string>
 
     <!-- Settings Screen -->
@@ -37,9 +38,9 @@
     <string name="chart_range_days">%1$dD</string>
     <string name="quick_convert">पसंदीदा</string>
     <string name="multi_currency_view">बहु-मुद्रा दृश्य</string>
-    <string name="multi_currency_view_description">परिणाम के नीचे सभी पसंदीदा मुद्राओं में रूपांतरण दिखाएं</string>
+    <string name="multi_currency_view_description">सभी पसंदीदा मुद्राओं में रूपांतरण दिखाएं</string>
     <string name="historical_rates_chart">ऐतिहासिक दर रुझान</string>
-    <string name="historical_rates_chart_description">रूपांतरण स्क्रीन पर रुझान चार्ट दिखाएं</string>
+    <string name="historical_rates_chart_description">रुझान टैब दिखाएं</string>
     <string name="sync_historical_data">ऐतिहासिक डेटा सिंक करें</string>
     <string name="syncing_historical_data">ऐतिहासिक डेटा सिंक हो रहा है…</string>
     <string name="historical_sync_completed">ऐतिहासिक डेटा अपडेट किया गया</string>

@@ -8,7 +8,9 @@ import com.offlinecurrencyconverter.app.domain.repository.ExchangeRateRepository
 import com.offlinecurrencyconverter.app.domain.repository.HistoricalRateRepository
 import com.offlinecurrencyconverter.app.domain.repository.RecentConversionRepository
 import com.offlinecurrencyconverter.app.domain.usecase.ConvertCurrencyUseCase
+import com.offlinecurrencyconverter.app.ui.components.NumberFormatter
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -64,6 +66,8 @@ class ConvertViewModelTest {
         coEvery { preferencesManager.saveSourceCurrency(any()) } returns Unit
         every { preferencesManager.targetCurrency } returns flowOf("EUR")
         coEvery { preferencesManager.saveTargetCurrency(any()) } returns Unit
+        every { preferencesManager.converterCurrencyOrder } returns flowOf(emptyList())
+        every { preferencesManager.converterPreviousBases } returns flowOf(emptySet())
         every { preferencesManager.historicalRatesChart } returns flowOf(true)
         every { preferencesManager.multiCurrencyView } returns flowOf(false)
         every { preferencesManager.amount } returns flowOf("")
@@ -348,6 +352,75 @@ class ConvertViewModelTest {
         assertEquals(listOf("EUR", "GBP", "JPY"), conversions.map { it.currency.code })
         assertTrue(conversions.all { it.convertedAmount == null })
         assertNull(vm.uiState.value.conversionResult)
+    }
+
+    @Test
+    fun `promoting a favorite keeps its displayed amount and shifts earlier rows down`() = runTest {
+        every { preferencesManager.multiCurrencyView } returns flowOf(true)
+        every { preferencesManager.amount } returns flowOf("100")
+        every { currencyRepository.getAllCurrencies() } returns flowOf(TestFixtures.currenciesWithFavorites)
+        coEvery { exchangeRateRepository.getAllRatesForCurrency("USD") } returns listOf(
+            TestFixtures.createExchangeRate("USD", "EUR", 0.92),
+            TestFixtures.createExchangeRate("USD", "GBP", 0.79)
+        )
+        coEvery { exchangeRateRepository.getAllRatesForCurrency("GBP") } returns listOf(
+            TestFixtures.createExchangeRate("GBP", "USD", 1 / 0.79),
+            TestFixtures.createExchangeRate("GBP", "EUR", 0.92 / 0.79)
+        )
+
+        val vm = ConvertViewModel(
+            convertCurrencyUseCase,
+            currencyRepository,
+            recentConversionRepository,
+            exchangeRateRepository,
+            historicalRateRepository,
+            preferencesManager,
+            currencyInitializer
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.promoteCurrency(TestFixtures.GBP_FAVORITE)
+
+        assertEquals("GBP", vm.uiState.value.sourceCurrency?.code)
+        assertEquals(NumberFormatter.formatRowAmount(79.0), vm.amount.value)
+        // The previous base stays visible even when it isn't a favorite. JPY has no cached rate.
+        assertEquals(listOf("USD", "EUR", "JPY"), vm.uiState.value.multiCurrencyConversions.map { it.currency.code })
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertNull(vm.uiState.value.multiCurrencyConversions.last().rate)
+
+        vm.onAmountChange("158")
+        assertEquals(200.0, vm.uiState.value.multiCurrencyConversions.first().convertedAmount!!, 0.000001)
+        coVerify {
+            preferencesManager.saveConverterRows(
+                "GBP", "EUR", NumberFormatter.formatRowAmount(79.0),
+                listOf("GBP", "USD", "EUR", "JPY"), setOf("USD")
+            )
+        }
+
+        every { preferencesManager.sourceCurrency } returns flowOf("GBP")
+        every { preferencesManager.amount } returns flowOf(NumberFormatter.formatRowAmount(79.0))
+        every { preferencesManager.converterCurrencyOrder } returns flowOf(listOf("GBP", "USD", "EUR", "JPY"))
+        every { preferencesManager.converterPreviousBases } returns flowOf(setOf("USD"))
+        val restored = ConvertViewModel(
+            convertCurrencyUseCase,
+            currencyRepository,
+            recentConversionRepository,
+            exchangeRateRepository,
+            historicalRateRepository,
+            preferencesManager,
+            currencyInitializer
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("GBP", restored.uiState.value.sourceCurrency?.code)
+        assertEquals(NumberFormatter.formatRowAmount(79.0), restored.amount.value)
+        assertEquals(listOf("USD", "EUR", "JPY"), restored.uiState.value.multiCurrencyConversions.map { it.currency.code })
+
+        restored.onFavoriteToggle("USD", false)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("EUR", "JPY"), restored.uiState.value.multiCurrencyConversions.map { it.currency.code })
+        coVerify { preferencesManager.removeConverterPreviousBase("USD") }
     }
 
     @Test

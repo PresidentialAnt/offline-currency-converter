@@ -1,12 +1,10 @@
 package com.offlinecurrencyconverter.app.ui
 
-import android.content.Context
-import android.os.LocaleList
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performTextReplacement
 import com.offlinecurrencyconverter.app.MainActivity
 import org.junit.Rule
@@ -36,8 +34,8 @@ class RtlLayoutUiTest {
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Test
-    fun TC_RTL003_swapButtonDisplayed() {
-        composeTestRule.onNodeWithTag("swap_button")
+    fun TC_RTL003_favoriteRowDisplayed() {
+        composeTestRule.onNodeWithTag("currency_row_${visibleFavoriteCode()}")
             .assertIsDisplayed()
     }
 
@@ -47,7 +45,7 @@ class RtlLayoutUiTest {
         composeTestRule.onNodeWithTag("source_currency_button")
             .assertIsDisplayed()
 
-        composeTestRule.onNodeWithTag("target_currency_button")
+        composeTestRule.onNodeWithTag("currency_picker_${visibleFavoriteCode()}")
             .assertIsDisplayed()
     }
 
@@ -57,7 +55,11 @@ class RtlLayoutUiTest {
         composeTestRule.onNodeWithTag("amount_input")
             .performTextReplacement("")
         composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithTag("placeholder_text")
+        composeTestRule.onNodeWithTag("placeholder_text", useUnmergedTree = true)
             .assertIsDisplayed()
     }
+
+    private fun visibleFavoriteCode(): String =
+        if (composeTestRule.onAllNodesWithTag("currency_row_EUR").fetchSemanticsNodes().isNotEmpty()) "EUR"
+        else "GBP"
 }

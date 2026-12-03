@@ -215,6 +215,22 @@ class ExchangeRateRepositoryImplTest {
     }
 
     @Test
+    fun `getAllRatesForCurrency includes EUR without an EUR self rate`() = runTest {
+        val eurToUsd = createEntity("EUR", "USD", 1.25)
+        coEvery { exchangeRateDao.getRate("EUR", "USD") } returns eurToUsd
+        coEvery { exchangeRateDao.getRatesForCurrencyOnce("EUR") } returns listOf(
+            eurToUsd,
+            createEntity("EUR", "GBP", 0.80)
+        )
+
+        val rates = repository.getAllRatesForCurrency("USD").associate { it.targetCurrency to it.rate }
+
+        assertEquals(setOf("EUR", "GBP"), rates.keys)
+        assertEquals(0.8, rates.getValue("EUR"), 0.000001)
+        assertEquals(0.64, rates.getValue("GBP"), 0.000001)
+    }
+
+    @Test
     fun `fetchLatestRates stores rates correctly`() = runTest {
         val rateItems = listOf(
             ExchangeRateItem("2024-01-15", "EUR", "USD", 1.09),

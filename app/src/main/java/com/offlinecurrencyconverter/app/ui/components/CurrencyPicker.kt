@@ -1,5 +1,6 @@
 package com.offlinecurrencyconverter.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -56,7 +57,8 @@ fun CurrencyPickerBottomSheet(
     onCurrencySelected: (Currency) -> Unit,
     onDismiss: () -> Unit,
     onFavoriteToggle: ((String, Boolean) -> Unit)? = null,
-    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    @StringRes titleResId: Int = R.string.select_currency
 ) {
     if (isVisible) {
         var searchQuery by remember { mutableStateOf("") }
@@ -93,7 +95,7 @@ fun CurrencyPickerBottomSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = stringResource(R.string.select_currency),
+                        text = stringResource(titleResId),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.weight(1f).testTag("select_currency_title")

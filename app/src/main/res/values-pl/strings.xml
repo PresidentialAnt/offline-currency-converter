@@ -5,6 +5,7 @@
 
     <!-- Navigation -->
     <string name="nav_convert">Konwersja walut</string>
+    <string name="nav_trend">Trend</string>
     <string name="nav_settings">Ustawienia</string>
 
     <!-- Settings Screen -->
@@ -37,9 +38,9 @@
     <string name="chart_range_days">%1$dD</string>
     <string name="quick_convert">Ulubione</string>
     <string name="multi_currency_view">Widok wielowalutowy</string>
-    <string name="multi_currency_view_description">Pokaż przeliczenia dla wszystkich walut ulubionych pod wynikiem</string>
+    <string name="multi_currency_view_description">Pokaż przeliczenia dla wszystkich ulubionych walut</string>
     <string name="historical_rates_chart">Wykres Trendu Historycznego</string>
-    <string name="historical_rates_chart_description">Pokaż wykres trendu na ekranie konwersji</string>
+    <string name="historical_rates_chart_description">Pokaż kartę Trend</string>
     <string name="sync_historical_data">Synchronizuj dane historyczne</string>
     <string name="syncing_historical_data">Synchronizowanie danych historycznych…</string>
     <string name="historical_sync_completed">Dane historyczne zaktualizowane</string>
