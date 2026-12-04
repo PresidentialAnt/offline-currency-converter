@@ -1,6 +1,7 @@
 package com.offlinecurrencyconverter.app.data
 
 import android.content.Context
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -16,7 +17,25 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "currency_prefs")
+private val legacyAmount = stringPreferencesKey("amount")
+private val canonicalAmount = stringPreferencesKey("canonical_amount")
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "currency_prefs",
+    produceMigrations = {
+        listOf(object : DataMigration<Preferences> {
+            override suspend fun shouldMigrate(currentData: Preferences) = legacyAmount in currentData
+
+            override suspend fun migrate(currentData: Preferences): Preferences =
+                currentData.toMutablePreferences().apply {
+                    currentData[legacyAmount]?.let { this[canonicalAmount] = AmountStorage.encode(it) }
+                    remove(legacyAmount)
+                }
+
+            override suspend fun cleanUp() = Unit
+        })
+    }
+)
 
 @Singleton
 class PreferencesManager @Inject constructor(
@@ -36,7 +55,6 @@ class PreferencesManager @Inject constructor(
         val FAVORITES_INITIALIZED = booleanPreferencesKey("favorites_initialized")
         val CONVERTER_CURRENCY_ORDER = stringPreferencesKey("converter_currency_order")
         val CONVERTER_PREVIOUS_BASES = stringPreferencesKey("converter_previous_bases")
-        val AMOUNT = stringPreferencesKey("amount")
         val CHART_DATE_RANGE = intPreferencesKey("chart_date_range")
         val LAST_INSTALLED_VERSION = intPreferencesKey("last_installed_version")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -91,7 +109,7 @@ class PreferencesManager @Inject constructor(
     }
 
     val amount: Flow<String> = dataStore.data.map { prefs ->
-        prefs[Keys.AMOUNT] ?: ""
+        AmountStorage.decode(prefs[canonicalAmount].orEmpty())
     }
 
     val chartDateRange: Flow<Int> = dataStore.data.map { prefs ->
@@ -130,7 +148,7 @@ class PreferencesManager @Inject constructor(
         dataStore.edit { prefs ->
             prefs[Keys.SOURCE_CURRENCY] = source
             prefs[Keys.TARGET_CURRENCY] = target
-            prefs[Keys.AMOUNT] = amount
+            prefs[canonicalAmount] = AmountStorage.encode(amount)
             prefs[Keys.CONVERTER_CURRENCY_ORDER] = order.joinToString(",")
             prefs[Keys.CONVERTER_PREVIOUS_BASES] = previousBases.joinToString(",")
         }
@@ -192,7 +210,7 @@ class PreferencesManager @Inject constructor(
 
     suspend fun saveAmount(amount: String) {
         dataStore.edit { prefs ->
-            prefs[Keys.AMOUNT] = amount
+            prefs[canonicalAmount] = AmountStorage.encode(amount)
         }
     }
 
@@ -214,7 +232,7 @@ class PreferencesManager @Inject constructor(
         }
     }
 
-    private fun updateWidget() {
+    private suspend fun updateWidget() {
         CurrencyWidgetProvider.updateAllWidgets(context)
     }
 }

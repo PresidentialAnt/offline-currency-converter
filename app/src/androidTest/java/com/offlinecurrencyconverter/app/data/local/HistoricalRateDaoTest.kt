@@ -28,6 +28,17 @@ class HistoricalRateDaoTest {
     }
 
     @Test
+    fun partialWindow_preservesOtherQuotesAndMissingDates() = runBlocking {
+        val usd = HistoricalRateEntity("EUR", "USD", 1.1, "2025-07-01")
+        val gbp = HistoricalRateEntity("EUR", "GBP", 0.9, "2025-07-01")
+        historicalRateDao.insertRates(listOf(usd, gbp))
+        val newer = usd.copy(date = "2025-07-02")
+        historicalRateDao.mergeWindow(listOf(newer), "2025-07-01")
+        assertEquals(listOf(usd, newer), historicalRateDao.getHistoricalRates("EUR", "USD").first())
+        assertEquals(listOf(gbp), historicalRateDao.getHistoricalRates("EUR", "GBP").first())
+    }
+
+    @Test
     fun insertRates_savesAndRetrieves() = runBlocking {
         val rates = listOf(
             HistoricalRateEntity("EUR", "USD", 1.10, "2025-07-10"),

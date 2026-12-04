@@ -7,6 +7,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.offlinecurrencyconverter.app.domain.model.isRetryable
 import com.offlinecurrencyconverter.app.domain.usecase.SyncHistoricalRatesUseCase
+import com.offlinecurrencyconverter.app.data.PreferencesManager
+import kotlinx.coroutines.flow.first
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 
@@ -14,10 +16,12 @@ import dagger.assisted.AssistedInject
 class SyncHistoricalRatesWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
+    private val preferencesManager: PreferencesManager,
     private val syncHistoricalRatesUseCase: SyncHistoricalRatesUseCase
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (preferencesManager.syncInterval.first() <= 0) return Result.success()
         val result = syncHistoricalRatesUseCase()
         return result.fold(
             onSuccess = { Result.success() },

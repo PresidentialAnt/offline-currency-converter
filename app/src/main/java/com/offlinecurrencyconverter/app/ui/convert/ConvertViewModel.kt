@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.text.DecimalFormatSymbols
+import java.time.LocalDate
 import java.util.Locale
 
 data class MultiCurrencyResult(
@@ -187,6 +188,13 @@ class ConvertViewModel @Inject constructor(
                 if (rates.isNotEmpty()) {
                     val lastSync = exchangeRateRepository.getLastUpdateTime()
                     _uiState.value = _uiState.value.copy(lastSyncTime = lastSync)
+                    val state = _uiState.value
+                    val source = state.sourceCurrency
+                    val target = state.targetCurrency
+                    val amount = NumberFormatter.parseConversionAmount(_amount.value)
+                    if (source != null && target != null && amount != null) {
+                        performConversion(amount, source, target)
+                    }
                     reloadMultiCurrencyRates()
                 }
             }
@@ -207,6 +215,7 @@ class ConvertViewModel @Inject constructor(
         viewModelScope.launch {
             val saved = preferencesManager.chartDateRange.first()
             _uiState.value = _uiState.value.copy(selectedDateRange = saved)
+            applyDateRangeFilter()
         }
     }
 
@@ -460,11 +469,9 @@ class ConvertViewModel @Inject constructor(
     private fun applyDateRangeFilter() {
         val allRates = _uiState.value.historicalRates
         val days = _uiState.value.selectedDateRange
-        val filtered = if (allRates.size <= days) {
-            allRates
-        } else {
-            allRates.takeLast(days)
-        }
+        val latest = allRates.lastOrNull()?.let { LocalDate.parse(it.date) }
+        val cutoff = latest?.minusDays(days.toLong() - 1)?.toString().orEmpty()
+        val filtered = allRates.filter { it.date >= cutoff }
         _uiState.value = _uiState.value.copy(filteredHistoricalRates = filtered)
     }
 

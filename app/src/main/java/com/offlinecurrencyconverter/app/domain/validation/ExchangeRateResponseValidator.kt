@@ -46,12 +46,9 @@ class ExchangeRateResponseValidator @Inject constructor(
             return Result.failure(SyncErrorException(SyncError.InvalidResponse))
         }
 
-        if (requestedTargets.isNotEmpty()) {
-            val returnedQuotes = rates.map { it.quote }.toSet()
-            val requestedQuotes = requestedTargets.toSet()
-            if (!returnedQuotes.containsAll(requestedQuotes)) {
-                return Result.failure(SyncErrorException(SyncError.IncompleteResponse))
-            }
+        val expected = if (requestedTargets.isEmpty()) supportedCurrencies - requestedBase else requestedTargets.toSet()
+        if (!rates.map { it.quote }.toSet().containsAll(expected)) {
+            return Result.failure(SyncErrorException(SyncError.IncompleteResponse))
         }
 
         return Result.success(Unit)
@@ -104,8 +101,12 @@ class ExchangeRateResponseValidator @Inject constructor(
         // requested window starts on a non-business day, so rows dated before
         // start are valid data rather than a malformed response. They are still
         // stored, but only observations inside the window count as coverage.
-        val inWindowCount = rates.count { isWithinWindow(it.date, start, end) }
-        if (inWindowCount < minHistoricalRecords) {
+        val coveredDates = rates.asSequence()
+            .filter { it.quote != requestedBase && isWithinWindow(it.date, start, end) }
+            .map { it.date }
+            .distinct()
+            .count()
+        if (coveredDates < minHistoricalRecords) {
             return Result.failure(SyncErrorException(SyncError.IncompleteResponse))
         }
 

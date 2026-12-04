@@ -63,6 +63,17 @@ class ExchangeRateResponseValidatorTest {
     }
 
     @Test
+    fun `all quotes request rejects a partial feed`() = runTest {
+        assertTrue(validator().validateLatest(listOf(latestItem()), "EUR", emptyList()).isFailure)
+    }
+
+    @Test
+    fun `many quotes on one date do not provide multi day coverage`() = runTest {
+        val rates = listOf(latestItem(quote = "USD"), latestItem(quote = "GBP"))
+        assertTrue(validator(2).validateHistorical(rates, "EUR", "2024-01-01", "2024-01-31").isFailure)
+    }
+
+    @Test
     fun `validateLatest accepts all requested targets`() = runTest {
         val rates = listOf(latestItem("EUR", "USD"), latestItem("EUR", "GBP"))
 
@@ -181,6 +192,7 @@ class ExchangeRateResponseValidatorTest {
         val rates = listOf(
             latestItem("EUR", "USD"),
             latestItem("EUR", "GBP"),
+            latestItem("EUR", "JPY"),
             latestItem("EUR", "EUR", rate = 1.0)
         )
 

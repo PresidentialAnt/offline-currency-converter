@@ -242,7 +242,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchLatestRates("EUR", emptyList())
 
         assertTrue(result.isSuccess)
-        coVerify { exchangeRateDao.replaceAll(match { rates ->
+        coVerify { exchangeRateDao.insertRates(match { rates ->
             rates.any { it.baseCurrency == "EUR" && it.targetCurrency == "USD" && it.rate == 1.09 } &&
             rates.any { it.baseCurrency == "EUR" && it.targetCurrency == "GBP" && it.rate == 0.8562 } &&
             rates.count { it.targetCurrency == "EUR" } == 1 &&
@@ -258,7 +258,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchLatestRates("EUR", emptyList())
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { exchangeRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { exchangeRateDao.insertRates(any()) }
     }
 
     @Test
@@ -271,10 +271,12 @@ class ExchangeRateRepositoryImplTest {
         coEvery { responseValidator.validateLatest(any(), any(), any()) } returns
             Result.failure(SyncErrorException(SyncError.IncompleteResponse))
 
+        coEvery { currencyInitializer.initializeIfNeeded(force = true) } returns Result.success(Unit)
+
         val result = repository.fetchLatestRates("EUR", emptyList())
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { exchangeRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { exchangeRateDao.insertRates(any()) }
     }
 
     @Test
@@ -285,7 +287,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchLatestRates("EUR", emptyList())
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { exchangeRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { exchangeRateDao.insertRates(any()) }
     }
 
     @Test
@@ -337,13 +339,13 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchAndStoreHistoricalRates()
 
         assertTrue(result.isSuccess)
-        coVerify { historicalRateDao.replaceAll(match { entities ->
+        coVerify { historicalRateDao.mergeWindow(match { entities ->
             entities.size == 2 &&
             entities.none { it.targetCurrency == "EUR" } &&
             entities[0].baseCurrency == "EUR" &&
             entities[0].targetCurrency == "USD" &&
             entities[0].rate == 1.09
-        }) }
+        }, any()) }
     }
 
     @Test
@@ -354,7 +356,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchAndStoreHistoricalRates()
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { historicalRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { historicalRateDao.mergeWindow(any(), any()) }
     }
 
     @Test
@@ -371,7 +373,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchAndStoreHistoricalRates()
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { historicalRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { historicalRateDao.mergeWindow(any(), any()) }
     }
 
     @Test
@@ -382,7 +384,7 @@ class ExchangeRateRepositoryImplTest {
         val result = repository.fetchAndStoreHistoricalRates()
 
         assertTrue(result.isFailure)
-        coVerify(exactly = 0) { historicalRateDao.replaceAll(any()) }
+        coVerify(exactly = 0) { historicalRateDao.mergeWindow(any(), any()) }
     }
 
     @Test

@@ -163,8 +163,9 @@ class ExchangeRateRepositoryImpl @Inject constructor(
     ): Result<Unit> {
         currencyInitializer.initializeIfNeeded()
         val first = fetchLatestRatesOnce(baseCurrency, targetCurrencies)
-        val error = first.exceptionOrNull()
-        if (error is SyncErrorException && error.syncError == SyncError.InvalidResponse) {
+        val reason = (first.exceptionOrNull() as? SyncErrorException)?.syncError
+        val incompleteCatalog = reason == SyncError.IncompleteResponse && targetCurrencies.isEmpty()
+        if (reason == SyncError.InvalidResponse || incompleteCatalog) {
             currencyInitializer.initializeIfNeeded(force = true)
             return fetchLatestRatesOnce(baseCurrency, targetCurrencies)
         }
@@ -218,7 +219,7 @@ class ExchangeRateRepositoryImpl @Inject constructor(
                     isOfflineAvailable = true
                 )
 
-            exchangeRateDao.replaceAll(rateEntities)
+            exchangeRateDao.insertRates(rateEntities)
             Log.d(
                 TAG,
                 "Rate sync: base=$baseCurrency requested=${requestedLabel(targetCurrencies)} " +
@@ -290,7 +291,7 @@ class ExchangeRateRepositoryImpl @Inject constructor(
                         date = item.date
                     )
                 }
-            historicalRateDao.replaceAll(entities)
+            historicalRateDao.mergeWindow(entities, startDate)
             Log.d(
                 TAG,
                 "History sync: base=$BASE_CURRENCY window=$startDate..$endDate " +

@@ -104,6 +104,8 @@ class SyncScheduler @Inject constructor(
 
     fun cancelSync() {
         val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(INITIAL_SYNC_WORK_NAME)
+        workManager.cancelUniqueWork(INITIAL_HISTORICAL_SYNC_WORK_NAME)
         workManager.cancelUniqueWork(SyncWorker.WORK_NAME)
         workManager.cancelUniqueWork(SyncHistoricalRatesWorker.WORK_NAME)
     }

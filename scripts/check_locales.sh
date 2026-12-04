@@ -1,76 +1,33 @@
-#!/bin/bash
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+exec python3 - <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
 
-# Locale Completeness Checker
-# Verifies that all locales have the same string keys
-# Usage: ./scripts/check_locales.sh
+resources = Path("app/src/main/res")
 
-set -e
+def keys(path):
+    return {
+        element.attrib["name"]
+        for element in ET.parse(path).getroot().findall("string")
+        if element.get("translatable", "true") == "true"
+    }
 
-APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-RES_DIR="$APP_DIR/app/src/main/res"
-VALUES_DIR="$RES_DIR/values"
+required = keys(resources / "values/strings.xml")
+locales = sorted(resources.glob("values-*/strings.xml"))
+if not required or not locales:
+    sys.exit("Missing base strings or locale files")
 
-echo "=========================================="
-echo "Locale String Completeness Check"
-echo "=========================================="
-echo ""
+failed = False
+for path in locales:
+    missing = sorted(required - keys(path))
+    if missing:
+        print(f"{path.parent.name} missing {', '.join(missing)}")
+        failed = True
 
-# Get base English strings (excluding comments and empty lines)
-BASE_STRINGS=$(mktemp)
-grep -oP '(?<=<string name=")[^"]+' "$VALUES_DIR/strings.xml" | sort > "$BASE_STRINGS"
-BASE_COUNT=$(wc -l < "$BASE_STRINGS")
-
-echo "Base locale: English"
-echo "Base strings count: $BASE_COUNT"
-echo ""
-
-# Check each locale
-TOTAL_LOCALES=0
-MISSING_STRINGS=0
-
-for LOCALE_DIR in "$RES_DIR"/values-*/; do
-    if [ -f "$LOCALE_DIR/strings.xml" ]; then
-        LOCALE=$(basename "$LOCALE_DIR" | sed 's/values-//')
-        TOTAL_LOCALES=$((TOTAL_LOCALES + 1))
-        
-        LOCALE_STRINGS=$(mktemp)
-        grep -oP '(?<=<string name=")[^"]+' "$LOCALE_DIR/strings.xml" | sort > "$LOCALE_STRINGS"
-        LOCALE_COUNT=$(wc -l < "$LOCALE_STRINGS")
-        
-        # Find missing strings
-        MISSING=$(comm -23 "$BASE_STRINGS" "$LOCALE_STRINGS")
-        MISSING_COUNT=$(echo "$MISSING" | grep -c . || true)
-        
-        if [ -n "$MISSING" ]; then
-            MISSING_STRINGS=$((MISSING_STRINGS + 1))
-            echo "❌ $LOCALE ($LOCALE_COUNT strings)"
-            echo "   Missing strings:"
-            echo "$MISSING" | sed 's/^/      /'
-            echo ""
-        else
-            echo "✅ $LOCALE ($LOCALE_COUNT strings) - Complete"
-        fi
-        
-        rm -f "$LOCALE_STRINGS"
-    fi
-done
-
-# Clean up
-rm -f "$BASE_STRINGS"
-
-echo ""
-echo "=========================================="
-echo "Summary"
-echo "=========================================="
-echo "Total locales checked: $TOTAL_LOCALES"
-echo "Locales with missing strings: $MISSING_STRINGS"
-
-if [ "$MISSING_STRINGS" -eq 0 ]; then
-    echo ""
-    echo "✅ All locales are complete!"
-    exit 0
-else
-    echo ""
-    echo "❌ Some locales have missing translations"
-    exit 1
-fi
+if failed:
+    sys.exit(1)
+print(f"Verified {len(required)} translatable strings across {len(locales)} locales.")
+PY

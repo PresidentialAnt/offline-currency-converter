@@ -126,8 +126,14 @@ class CurrencyRepositoryTest {
         val result = currencyRepository.fetchAndSaveCurrenciesFromApi()
 
         assertTrue(result.isSuccess)
-        coVerify { currencyDao.deleteAll() }
-        coVerify { currencyDao.insertCurrencies(any()) }
+        coVerify { currencyDao.refreshCatalog(any()) }
+    }
+
+    @Test
+    fun `empty successful catalog leaves stored currencies untouched`() = runTest {
+        coEvery { frankfurterApi.getCurrencies() } returns Response.success(emptyList())
+        assertTrue(currencyRepository.fetchAndSaveCurrenciesFromApi().isFailure)
+        coVerify(exactly = 0) { currencyDao.refreshCatalog(any()) }
     }
 
     @Test

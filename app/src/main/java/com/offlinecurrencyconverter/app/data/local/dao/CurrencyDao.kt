@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import com.offlinecurrencyconverter.app.data.local.entity.CurrencyEntity
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,16 @@ interface CurrencyDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCurrencies(currencies: List<CurrencyEntity>)
+
+    @Transaction
+    suspend fun refreshCatalog(incoming: List<CurrencyEntity>) {
+        val previous = getCurrenciesByCodes(incoming.map { it.code }).associateBy { it.code }
+        deleteAll()
+        insertCurrencies(incoming.map { row ->
+            val saved = previous[row.code] ?: return@map row
+            row.copy(isFavorite = saved.isFavorite, isSelectedForOffline = saved.isSelectedForOffline)
+        })
+    }
 
     @Update
     suspend fun updateCurrency(currency: CurrencyEntity)

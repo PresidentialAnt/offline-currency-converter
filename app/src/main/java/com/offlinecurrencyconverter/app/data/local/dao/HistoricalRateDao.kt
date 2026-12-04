@@ -25,9 +25,12 @@ interface HistoricalRateDao {
     @Query("DELETE FROM historical_rates")
     suspend fun deleteAll()
 
+    @Query("DELETE FROM historical_rates WHERE date < :startDate")
+    suspend fun pruneBefore(startDate: String)
+
     @Transaction
-    suspend fun replaceAll(rates: List<HistoricalRateEntity>) {
-        deleteAll()
+    suspend fun mergeWindow(rates: List<HistoricalRateEntity>, startDate: String) {
+        pruneBefore(startDate)
         insertRates(rates)
     }
 

@@ -6,7 +6,6 @@ import com.offlinecurrencyconverter.app.data.remote.api.FrankfurterApi
 import com.offlinecurrencyconverter.app.domain.model.Currency
 import com.offlinecurrencyconverter.app.domain.repository.CurrencyRepository
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -62,10 +61,12 @@ class CurrencyRepositoryImpl @Inject constructor(
             val response = frankfurterApi.getCurrencies()
             if (response.isSuccessful) {
                 val currencies = response.body() ?: emptyList()
-                val existing = runCatching { currencyDao.getAllCurrencies().first() }.getOrNull() ?: emptyList()
-                val existingByCode = existing.associateBy { it.code }
+                require(currencies.any { it.isoCode == "EUR" } &&
+                    currencies.all { it.isoCode.isNotBlank() && ',' !in it.isoCode && it.name.isNotBlank() } &&
+                    currencies.distinctBy { it.isoCode }.size == currencies.size) {
+                    "Invalid currency catalog"
+                }
                 val entities = currencies.map { item ->
-                    val previous = existingByCode[item.isoCode]
                     CurrencyEntity(
                         code = item.isoCode,
                         name = item.name,
@@ -73,13 +74,10 @@ class CurrencyRepositoryImpl @Inject constructor(
                         isoNumeric = item.isoNumeric,
                         startDate = item.startDate,
                         endDate = item.endDate,
-                        isSelectedForOffline = previous?.isSelectedForOffline
-                            ?: (item.isoCode in DEFAULT_SELECTED_CURRENCIES),
-                        isFavorite = previous?.isFavorite ?: false,
+                        isSelectedForOffline = item.isoCode in DEFAULT_SELECTED_CURRENCIES,
                     )
                 }
-                currencyDao.deleteAll()
-                currencyDao.insertCurrencies(entities)
+                currencyDao.refreshCatalog(entities)
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Failed to fetch currencies: ${response.code()}"))

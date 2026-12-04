@@ -23,6 +23,7 @@ class SyncWorker @AssistedInject constructor(
     override suspend fun doWork(): Result {
         return try {
             val syncIntervalHours = preferencesManager.syncInterval.first()
+            if (syncIntervalHours <= 0) return Result.success()
             val syncIntervalMillis = syncIntervalHours * 60 * 60 * 1000
 
             val result = syncExchangeRatesUseCase(syncIntervalMillis)

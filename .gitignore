@@ -15,3 +15,5 @@ local.properties
 # python
 /__pycache__
 /mocks
+
+/docs/audit-tickets.md

@@ -15,6 +15,8 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
+import com.offlinecurrencyconverter.app.domain.model.ExchangeRate
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -509,6 +511,35 @@ class ConvertViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
         assertTrue(vm.uiState.value.multiCurrencyConversions.isEmpty())
+    }
+
+    @Test
+    fun `single pair recalculates an unchanged amount when rates arrive`() = runTest {
+        val updates = MutableSharedFlow<List<ExchangeRate>>(extraBufferCapacity = 1)
+        every { exchangeRateRepository.getOfflineAvailableRates() } returns updates
+        val vm = ConvertViewModel(convertCurrencyUseCase, currencyRepository, recentConversionRepository,
+            exchangeRateRepository, historicalRateRepository, preferencesManager, currencyInitializer)
+        vm.onAmountChange("100")
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(92.0, vm.uiState.value.conversionResult?.targetAmount)
+
+        coEvery { convertCurrencyUseCase(any(), any(), any()) } returns Result.success(
+            TestFixtures.createConversionResult(targetAmount = 95.0, rate = 0.95))
+        assertTrue(updates.tryEmit(listOf(TestFixtures.createExchangeRate("EUR", "USD", 1.05))))
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertEquals(95.0, vm.uiState.value.conversionResult?.targetAmount)
+    }
+
+    @Test
+    fun `seven day chart excludes older observations across missing dates`() = runTest {
+        val dates = listOf("2024-01-01", "2024-01-03", "2024-01-04", "2024-01-10")
+        val rows = dates.map { com.offlinecurrencyconverter.app.data.local.entity.HistoricalRateEntity(
+            "GBP", "JPY", 195.0, it) }
+        every { historicalRateRepository.observeHistoricalRates("GBP", "JPY") } returns flowOf(rows)
+        viewModel.onTrendPairChange(TestFixtures.GBP, TestFixtures.JPY)
+        testDispatcher.scheduler.advanceUntilIdle()
+        viewModel.onDateRangeChange(7)
+        assertEquals(dates.takeLast(2), viewModel.uiState.value.filteredHistoricalRates.map { it.date })
     }
 
     @Test

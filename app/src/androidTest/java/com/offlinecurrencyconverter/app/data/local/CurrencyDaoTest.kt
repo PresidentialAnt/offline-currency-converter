@@ -31,6 +31,14 @@ class CurrencyDaoTest {
     }
 
     @Test
+    fun refreshCatalog_preservesFavoritesAndOfflineSelection() = runBlocking {
+        val original = CurrencyEntity("USD", "Old name", "$", isFavorite = true, isSelectedForOffline = true)
+        currencyDao.insertCurrency(original)
+        currencyDao.refreshCatalog(listOf(CurrencyEntity("USD", "New name", "$")))
+        assertEquals(original.copy(name = "New name"), currencyDao.getCurrencyByCode("USD"))
+    }
+
+    @Test
     fun insertCurrency_savesAndRetrieves() = runBlocking {
         val currency = CurrencyEntity(
             code = "USD",
